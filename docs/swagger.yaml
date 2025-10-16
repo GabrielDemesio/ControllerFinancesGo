@@ -1,0 +1,306 @@
+basePath: /api/v1
+definitions:
+  app.InstallmentView:
+    properties:
+      amount_cents:
+        type: integer
+      installment_number:
+        type: integer
+      paid:
+        type: boolean
+    type: object
+  app.InvoiceView:
+    properties:
+      items:
+        items:
+          $ref: '#/definitions/app.InstallmentView'
+        type: array
+      month:
+        type: string
+      status:
+        type: string
+      total_cents:
+        type: integer
+    type: object
+  domain.Card:
+    properties:
+      closing_day:
+        type: integer
+      due_day:
+        type: integer
+      id:
+        type: integer
+      last_4:
+        type: string
+      name:
+        type: string
+      status:
+        type: string
+      user_id:
+        type: integer
+    type: object
+host: localhost:8080
+info:
+  contact:
+    email: gabriel@example.com
+    name: Gabriel
+  description: API REST para controle financeiro pessoal com gerenciamento de cartões
+    de crédito, compras parceladas e faturas.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  termsOfService: http://swagger.io/terms/
+  title: Controller Finances API
+  version: "1.0"
+paths:
+  /auth/login:
+    post:
+      consumes:
+      - application/json
+      description: Autentica um usuário e retorna um token JWT
+      parameters:
+      - description: Credenciais
+        in: body
+        name: request
+        required: true
+        schema:
+          properties:
+            email:
+              type: string
+            password:
+              type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              access_token:
+                type: string
+            type: object
+        "400":
+          description: bad body
+          schema:
+            type: string
+        "401":
+          description: invalid credentials
+          schema:
+            type: string
+      summary: Login
+      tags:
+      - auth
+  /auth/register:
+    post:
+      consumes:
+      - application/json
+      description: Cria uma nova conta de usuário
+      parameters:
+      - description: Dados do usuário
+        in: body
+        name: request
+        required: true
+        schema:
+          properties:
+            email:
+              type: string
+            name:
+              type: string
+            password:
+              type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              user_id:
+                type: integer
+            type: object
+        "400":
+          description: bad body
+          schema:
+            type: string
+      summary: Registrar novo usuário
+      tags:
+      - auth
+  /cards:
+    get:
+      description: Retorna todos os cartões do usuário autenticado
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/domain.Card'
+            type: array
+        "400":
+          description: error
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Listar cartões
+      tags:
+      - cards
+    post:
+      consumes:
+      - application/json
+      description: Cadastra um novo cartão de crédito
+      parameters:
+      - description: Dados do cartão
+        in: body
+        name: request
+        required: true
+        schema:
+          properties:
+            closing_day:
+              type: integer
+            due_day:
+              type: integer
+            last4:
+              type: string
+            name:
+              type: string
+          type: object
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              card_id:
+                type: integer
+            type: object
+        "400":
+          description: bad body
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Criar cartão
+      tags:
+      - cards
+  /cards/{card_id}/invoices:
+    get:
+      description: Retorna os detalhes de uma fatura específica
+      parameters:
+      - description: ID do cartão
+        in: path
+        name: card_id
+        required: true
+        type: integer
+      - description: Mês da fatura (YYYY-MM)
+        in: query
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/app.InvoiceView'
+        "400":
+          description: error
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Consultar fatura
+      tags:
+      - invoices
+  /cards/{card_id}/invoices/{month}/pay:
+    post:
+      description: Marca uma fatura como paga
+      parameters:
+      - description: ID do cartão
+        in: path
+        name: card_id
+        required: true
+        type: integer
+      - description: Mês da fatura (YYYY-MM)
+        in: path
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            properties:
+              status:
+                type: string
+            type: object
+        "400":
+          description: error
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Pagar fatura
+      tags:
+      - invoices
+  /cards/{card_id}/purchases:
+    post:
+      consumes:
+      - application/json
+      description: Registra uma nova compra parcelada no cartão
+      parameters:
+      - description: ID do cartão
+        in: path
+        name: card_id
+        required: true
+        type: integer
+      - description: Dados da compra
+        in: body
+        name: request
+        required: true
+        schema:
+          properties:
+            description:
+              type: string
+            first_month:
+              type: string
+            installments:
+              type: integer
+            product_name:
+              type: string
+            total_cents:
+              type: integer
+          type: object
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            properties:
+              purchase_id:
+                type: integer
+            type: object
+        "400":
+          description: bad body
+          schema:
+            type: string
+      security:
+      - BearerAuth: []
+      summary: Criar compra parcelada
+      tags:
+      - purchases
+securityDefinitions:
+  BearerAuth:
+    description: Type "Bearer" followed by a space and JWT token.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
